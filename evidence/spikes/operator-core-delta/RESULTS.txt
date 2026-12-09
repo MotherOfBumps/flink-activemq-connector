@@ -1,0 +1,21 @@
+The snapshot delta's logic as a pure core (run 2026-12-09)
+Scala 2.13.17, ScalaCheck 1.20.0; the Flink shell (DeltaShell.scala) compiles against Flink 2.3.0 but was not run.
+Run: scala run . -M opcore.DeltaProps
+
+The snapshot delta's behaviour, as properties of its pure core (1,000 generated cases each):
+  PASS the change stream rebuilds every snapshot
+  PASS unchanged rows emit nothing
+  PASS row order within a snapshot does not matter
+  PASS replaying the latest snapshot changes nothing
+  FAIL replaying ANY earlier snapshot straight into the delta changes nothing   (after 19 cases)
+       counterexample: five snapshots; E2 present in the first three, absent from the last two, so it is
+       swept at the fourth release and its tombstone purged at the fifth; replaying the FIRST snapshot then
+       re-creates E2 as new. The delta alone resists stale days for one release cycle only; the gate, which
+       drops days at or before its last completed one, is what protects it beyond that.
+Laws for the contracts the job supplies:
+  PASS change detector ignores version()
+  PASS terminal marker keeps the id, stamps the release, marks terminal
+  PASS state survives the wire form
+The same law against a detector that wrongly compares version() too:
+  FAIL change detector ignores version()   (first case: two copies differing only in version reported as changed)
+Cost of the pure decision per row: 4.8 ns (10 million calls, after warm-up)

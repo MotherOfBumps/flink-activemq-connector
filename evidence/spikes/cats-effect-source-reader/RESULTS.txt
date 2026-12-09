@@ -1,0 +1,54 @@
+cats-effect shell inside a real Flink source reader (run 2026-12-09)
+Flink 2.3.0 (local MiniCluster), flink-scala-api 2.3.3, Scala 2.13.17, cats-effect 3.7.1, GraalVM JDK 21.
+Fake AMPS-style client: parks the calling thread on a lock/condition (1 s slices) until an ack arrives
+after 3 ms; lost acks never arrive; its own command timeout is 10 s.
+Run: scala run . -M spike.Spike -- failover | throughput | cancel ; scala run . -M spike.EngineTests ; scala run . -M spike.Bench
+
+ENGINE ON A VIRTUAL CLOCK (TestControl, same Engine[F[_]: Temporal] code the reader runs)
+  PASS 300 keys, 8 permits, 150 ms each: deadline inside the permit   onboarded 300, attempts 300, virtual 5701 ms
+  PASS a key whose first 2 acks are lost: deadline, backoff, retry    onboarded 1, attempts 3, virtual 1551 ms
+  PASS 100 of 300 keys restored as onboarded: only 200 queried       attempts 200, handed off 200
+  3 of 3 passed in 696 ms of real time
+
+FAILOVER (3,000 keys; downstream 2 ms per row so the 256-row hand-off stays full; failure injected
+right after checkpoint 3 completes; restart from it)
+== checkpoint the keys already emitted (mailbox side)
+  distinct keys reaching the sink 3000 of 3000, records 3002 (2 duplicates)
+  reader 1: emitted 108; snapshots 3 (last 106 keys); close 207 ms; its threads left after close 0
+  reader 2: runtime threads alive at start 0; restored 106; emitted 2894; max snapshot 1820 us
+== checkpoint the engine's onboarded set (effect side, via Dispatcher.unsafeRunSync on the mailbox thread)
+  distinct keys reaching the sink 2745 of 3000: 255 LOST
+  reader 3: emitted 248; snapshots 3 (last 503 keys: 255 of them still in the hand-off queue); max snapshot 9026 us
+  reader 4: runtime threads alive at start 0; restored 503; max snapshot 19562 us
+
+THROUGHPUT (20,000 keys, 8 in flight, ack after 3 ms)
+  outside Flink: mean client call 3.6-3.8 ms, so the realistic ceiling is ~2,160 keys/s (8 / 3.7 ms)
+    interruptible query, interruptible hand-off     1745 keys/s
+    interruptible query, fast-path hand-off         1951 keys/s
+    blocking query, fast-path hand-off              1860 keys/s
+    interruptible, fast-path, 4 compute threads     1946 keys/s
+  inside Flink, first row to last:
+    interruptible hand-off                          1547 keys/s
+    fast-path hand-off                              1872 keys/s over 10.7 s; wall incl. cluster start 14.1 s
+  max snapshot (mailbox side, 20,000 keys) 6562 us; close 96 ms; threads left 0
+
+LOST ACKS THEN CANCEL (5,000 keys, every 5th key never acked, 500 ms deadline, retries forever, cancel at 3 s)
+== IO.interruptible
+  119 keys onboarded; cancel took 674 ms; reader close 346 ms; 202 client calls (52 started during close);
+  50 interrupted; client timeouts 0; threads left 0
+== IO.blocking
+  24 keys onboarded; cancel took 7495 ms; reader close 7170 ms; client timeouts 8 (the 500 ms deadline could not
+  interrupt the parked calls, so 8 lost keys held all 8 permits until the client's own 10 s timeout); threads left 0
+
+GENERIC STATE EXAMPLE (example/GenericStateExample.scala, Flink 2.3.0, generic types disabled)
+  state type information: example.EntityVersion(entity: Option[example.Position(id: String, version: Long, quantity: Long)], asOfEpochMillis: Long, deletedAsOfEpochMillis: Long)
+  operator opened 2 times (1 = no restore); injected failure fired: true
+  keys with a wrong final version: none
+
+NOT COVERED
+  - The real AMPS client's reaction to a thread interrupt during its ack wait (needs a server).
+  - A class-loader leak check with a real user-code class loader (MiniCluster loads job classes from the
+    application class path); thread termination was the proxy, and every run ended with 0 runtime threads.
+  - Parallelism above 1 for the source.
+  - Note: IORuntime.createWorkStealingComputeThreadPool's 5-argument overload is deprecated since 3.5.0;
+    production code should use the current overload.

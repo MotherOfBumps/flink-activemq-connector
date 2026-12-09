@@ -1,0 +1,35 @@
+Scala 2.13.17, flink-scala-api-2 2.3.3, flink-core 2.2.1, GraalVM JDK 21 (run 2026-12-09)
+
+v1 write
+  wrote ref            CoproductTypeInformation     Instrument(I1,GBP), Counterparty(C1,Acme)
+  wrote position       CaseClassTypeInfo            Position(EntityId(E1),10,500)
+  wrote versionOfPos   CaseClassTypeInfo            EntityVersion(Some(Position(EntityId(E1),10,500)),10,0), EntityVersion(None,11,12)
+  wrote versionOfRef   CaseClassTypeInfo            EntityVersion(Some(Counterparty(C2,Beta)),5,0)
+  subtype order on the wire: Counterparty, Instrument          (declared: Instrument, Counterparty)
+
+== scala 2.13 reads with v1 (unchanged model)
+  ref            COMPATIBLE_AS_IS -> Instrument(I1,GBP), Counterparty(C1,Acme)
+  position       COMPATIBLE_AS_IS -> Position(EntityId(E1),10,500)
+  versionOfPos   COMPATIBLE_AS_IS -> EntityVersion(Some(Position(EntityId(E1),10,500)),10,0), EntityVersion(None,11,12)
+  versionOfRef   COMPATIBLE_AS_IS -> EntityVersion(Some(Counterparty(C2,Beta)),5,0)
+== scala 2.13 reads with v2a (sealed member Analytics appended; Position gains note: String = "none")
+  ref            INCOMPATIBLE -> (not read)
+  position       COMPATIBLE_AFTER_MIGRATION -> Position(EntityId(E1),10,500,none)
+  versionOfPos   COMPATIBLE_AFTER_MIGRATION -> EntityVersion(Some(Position(EntityId(E1),10,500,none)),10,0), EntityVersion(None,11,12)
+  versionOfRef   INCOMPATIBLE -> (not read)
+  subtype order on the wire: Analytics, Counterparty, Instrument
+== scala 2.13 reads with v2c (Position declared (id, qty, version) instead of (id, version, qty))
+  position       COMPATIBLE_AS_IS -> Position(EntityId(E1),10,500)      i.e. qty=10, version=500: the two values swapped
+  versionOfPos   COMPATIBLE_AS_IS -> EntityVersion(Some(Position(EntityId(E1),10,500)),10,0), EntityVersion(None,11,12)
+
+neg/Neg.scala (case class with a field of a plain class and no TypeInformation) - compile error:
+  magnolia: could not find org.apache.flinkx.api.semiauto.Typeclass[proto.neg.Handle]
+    in parameter 'handle' of product type proto.neg.Holder
+
+Notes
+  - 2.13 derivation needs org.scala-lang:scala-reflect on the classpath, and a TypeTag for generic case classes:
+      implicit def typeInfo[T: TypeInformation: TypeTag]: TypeInformation[EntityVersion[T]] = deriveTypeInformation
+  - Cross-version (state written here, restored by Scala 3 with the same model, ids as plain case classes there):
+      ref INCOMPATIBLE, position COMPATIBLE_AS_IS, versionOfPos COMPATIBLE_AS_IS, versionOfRef INCOMPATIBLE
+      Scala 3 wire order: Instrument, Counterparty (declaration order)
+  - Scala 3 cannot derive TypeInformation for a value class (no Mirror for `extends AnyVal`).

@@ -1,0 +1,6 @@
+Scala 2.13.17, cats-effect 3.7.1 + cats-effect-testkit 3.7.1 (run 2026-12-09)
+300 keys, 8 in flight, 150 ms per query, 400 ms deadline, on TestControl's virtual clock
+  deadline around the permit    16 of 300 onboarded, virtual   400 ms, real  518 ms
+  deadline inside the permit   300 of 300 onboarded, virtual  5700 ms, real   95 ms
+(The real engine, load-tested in November 2026 with the same parameters: 16 of 300 in 2 minutes without the
+transport-declared limit, 300 of 300 in 6 seconds with it.)

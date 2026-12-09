@@ -1,0 +1,20 @@
+== v2a
+  ref            INCOMPATIBLE -> (not read)
+  position       COMPATIBLE_AFTER_MIGRATION -> Position(E1,10,500,none)
+  versionOfPos   COMPATIBLE_AFTER_MIGRATION -> EntityVersion(Some(Position(E1,10,500,none)),10,0), EntityVersion(None,11,12)
+  versionOfRef   INCOMPATIBLE -> (not read)
+== v2b
+  ref            INCOMPATIBLE -> (not read)
+  position       COMPATIBLE_AS_IS -> Position(E1,10,500)
+  versionOfPos   COMPATIBLE_AS_IS -> EntityVersion(Some(Position(E1,10,500)),10,0), EntityVersion(None,11,12)
+  versionOfRef   INCOMPATIBLE -> (not read)
+== v2c
+  ref            INCOMPATIBLE -> (not read)
+  position       COMPATIBLE_AS_IS -> Position(E1,10,500)
+  versionOfPos   COMPATIBLE_AS_IS -> EntityVersion(Some(Position(E1,10,500)),10,0), EntityVersion(None,11,12)
+  versionOfRef   INCOMPATIBLE -> (not read)
+== v2d
+  ref            RESTORE FAILED: org.apache.flink.util.FlinkRuntimeException: java.lang.ClassNotFoundException: proto.model.Ref$Counterparty
+  position       COMPATIBLE_AS_IS -> Position(E1,10,500)
+  versionOfPos   COMPATIBLE_AS_IS -> EntityVersion(Some(Position(E1,10,500)),10,0), EntityVersion(None,11,12)
+  versionOfRef   RESTORE FAILED: org.apache.flink.util.FlinkRuntimeException: java.lang.ClassNotFoundException: proto.model.Ref$Counterparty

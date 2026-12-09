@@ -1,0 +1,12 @@
+Scala 2.13.17, pureconfig 0.17.12 (core + generic), cats-core 2.13.0 (run 2026-12-09)
+== well-formed and valid
+  OK JobConfig(List(PlaneConfig(instrument,AmpsQueryConfig(refs,List(refs-archive),8),BootstrapConfig(256,30 seconds))))
+== structurally wrong: a missing field and a wrong type, reported together
+  INVALID planes.0.amps: Key not found: 'fallback-topics'.
+  INVALID planes.0.amps.issuer-threads: Expected type NUMBER. Found STRING instead.
+== well-formed but invalid: every rule reported in one pass
+  INVALID planes[0].amps.fallback-topics: duplicates: refs
+  INVALID planes[0].amps.issuer-threads: must be >= 1, got 0
+  INVALID planes[0].bootstrap.max-in-flight-queries: must be >= 1, got 0
+  INVALID planes[0].bootstrap.query-timeout: must be > 0, got 0 seconds
+  INVALID planes.ref-type: duplicates: instrument
